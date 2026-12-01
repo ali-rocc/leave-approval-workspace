@@ -1,0 +1,22 @@
+employee_name,employee_email,department_code,department_name
+Dr. Sample Alpha,doctor.alpha@example.test,doctors,Doctors
+Dr. Sample Bravo,doctor.bravo@example.test,doctors,Doctors
+Dr. Sample Charlie,doctor.charlie@example.test,doctors,Doctors
+Dr. Sample Delta,doctor.delta@example.test,doctors,Doctors
+Dr. Sample Echo,doctor.echo@example.test,doctors,Doctors
+Dr. Sample Foxtrot,doctor.foxtrot@example.test,doctors,Doctors
+Dr. Sample Golf,doctor.golf@example.test,doctors,Doctors
+Dr. Sample Hotel,doctor.hotel@example.test,doctors,Doctors
+Sample Dental Assistant Alpha,assistant.alpha@example.test,nursing,Nursing
+Sample Dental Assistant Bravo,assistant.bravo@example.test,nursing,Nursing
+Sample Dental Assistant Charlie,assistant.charlie@example.test,nursing,Nursing
+Sample Dental Assistant Delta,assistant.delta@example.test,nursing,Nursing
+Sample Radiology Alpha,radiology.alpha@example.test,radiology,Radiology
+Sample Radiology Bravo,radiology.bravo@example.test,radiology,Radiology
+Sample Sterilization Alpha,sterilization.alpha@example.test,sterilization,Sterilization
+Sample Sterilization Bravo,sterilization.bravo@example.test,sterilization,Sterilization
+Sample Laboratory Alpha,laboratory.alpha@example.test,laboratory,Laboratory
+Sample Laboratory Bravo,laboratory.bravo@example.test,laboratory,Laboratory
+Sample Reception Alpha,reception.alpha@example.test,reception,Reception
+Sample Reception Bravo,reception.bravo@example.test,reception,Reception
+Sample Reception Charlie,reception.charlie@example.test,reception,Reception

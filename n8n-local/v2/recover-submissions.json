@@ -1,0 +1,164 @@
+{
+  "id": "DurableRecoveryV2",
+  "name": "V2 - Recover Saved Submissions",
+  "active": false,
+  "nodes": [
+    {
+      "id": "Everyminute",
+      "name": "Every minute",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "Configuration",
+      "name": "Configuration",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        200,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return [{json: {appOrigin: \"http://app:3000\", sourceId: \"\"}}];"
+      }
+    },
+    {
+      "id": "Preparerecovery",
+      "name": "Prepare recovery",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().map((item, index) => { const body = JSON.stringify({limit: 25}); const timestamp = new Date().toISOString(); return {json: {body, timestamp, signatureInput: timestamp + \".\" + body}, pairedItem: {item: index}}; });"
+      }
+    },
+    {
+      "id": "Signrecovery",
+      "name": "Sign recovery",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        600,
+        0
+      ],
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.signatureInput }}",
+        "dataPropertyName": "signatureHex",
+        "encoding": "hex",
+        "binaryData": false
+      },
+      "notes": "Select a Crypto credential whose HMAC Secret matches N8N_INGESTION_SECRET."
+    },
+    {
+      "id": "Processsavedsubmissions",
+      "name": "Process saved submissions",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        800,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Configuration').first().json.appOrigin + '/api/v1/integrations/n8n/intake/process' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "X-Leave-Timestamp",
+              "value": "={{ $json.timestamp }}"
+            },
+            {
+              "name": "X-Leave-Signature",
+              "value": "={{ 'sha256=' + $json.signatureHex }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every minute": {
+      "main": [
+        [
+          {
+            "node": "Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuration": {
+      "main": [
+        [
+          {
+            "node": "Prepare recovery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare recovery": {
+      "main": [
+        [
+          {
+            "node": "Sign recovery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign recovery": {
+      "main": [
+        [
+          {
+            "node": "Process saved submissions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Riyadh",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false
+  },
+  "pinData": {}
+}

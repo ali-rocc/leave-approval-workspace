@@ -1,0 +1,345 @@
+{
+  "id": "DurableSheetIntakeV2",
+  "name": "V2 - Durable Google Sheets Intake",
+  "active": false,
+  "nodes": [
+    {
+      "id": "Everyminute",
+      "name": "Every minute",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "Configuration",
+      "name": "Configuration",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        200,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return [{json: {appOrigin: \"http://app:3000\", sourceId: \"REPLACE_WITH_REGISTERED_SOURCE_ID\"}}];"
+      }
+    },
+    {
+      "id": "Preparecheckpoint",
+      "name": "Prepare checkpoint",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().map((item, index) => { const body = JSON.stringify({sourceId: item.json.sourceId}); const timestamp = new Date().toISOString(); return {json: {body, timestamp, signatureInput: timestamp + \".\" + body}, pairedItem: {item: index}}; });"
+      }
+    },
+    {
+      "id": "Signcheckpoint",
+      "name": "Sign checkpoint",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        600,
+        0
+      ],
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.signatureInput }}",
+        "dataPropertyName": "signatureHex",
+        "encoding": "hex",
+        "binaryData": false
+      },
+      "notes": "Select a Crypto credential whose HMAC Secret matches N8N_INGESTION_SECRET."
+    },
+    {
+      "id": "Checkpoint",
+      "name": "Checkpoint",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        800,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Configuration').first().json.appOrigin + '/api/v1/integrations/n8n/intake/checkpoint' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "X-Leave-Timestamp",
+              "value": "={{ $json.timestamp }}"
+            },
+            {
+              "name": "X-Leave-Signature",
+              "value": "={{ 'sha256=' + $json.signatureHex }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "Readresponserows",
+      "name": "Read response rows",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1000,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $json.data.spreadsheetId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{ $json.data.worksheetId }}",
+          "mode": "id"
+        },
+        "options": {
+          "dataLocationOnSheet": {
+            "values": {
+              "rangeDefinition": "specifyRange",
+              "headerRow": "={{ $json.data.headerRow }}",
+              "firstDataRow": "={{ $json.data.nextRow }}"
+            }
+          },
+          "outputFormatting": {
+            "values": {
+              "general": "FORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          },
+          "returnFirstMatch": false
+        }
+      },
+      "notes": "Select Google Sheets OAuth credentials. Keep the original response sheet append-only, with unique headers and no inserted, deleted, reordered, or blank rows. Dates: M/D/YYYY, timezone Riyadh. Source and cutover are configured in the application database."
+    },
+    {
+      "id": "Keeppermittedfields",
+      "name": "Keep permitted fields",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const aliases = {\"requestKind\":[\"Type of Request\"],\"employeeName\":[\"Employee Name\",\"Employee's Name\",\"Name\"],\"employeeEmail\":[\"Employee Email\",\"Employee's Email\",\"Email Address\"],\"supervisorEmail\":[\"Direct Supervisor Email\",\"Direct Supervisor\",\"Supervisor Email\"],\"departmentCode\":[\"Department\",\"Departments\"],\"jobTitle\":[\"Job Title\"],\"leaveCategory\":[\"Leave Category\",\"Leave Type\"],\"leaveType\":[\"Request Type\",\"Status\"],\"startDate\":[\"Leave Start Date\",\"Start Date\",\"Excuse Date\",\"Date\"],\"endDate\":[\"Leave End Date\",\"End Date\"],\"startTime\":[\"Time Out\",\"Out Time\",\"Start Time\",\"Start Excuse Time\"],\"endTime\":[\"Time In\",\"Return Time\",\"End Time\",\"End Excuse Time\"],\"duration\":[\"Excuse hours\",\"Excuse Duration\",\"Duration\"],\"replacementAvailability\":[\"Availability of a replacement employee\",\"Replacement Employee Available\",\"Replacement Availability\"],\"replacementDetails\":[\"Replacement Details\"],\"reason\":[\"Reason for Excuse Permission\",\"Excuse Reason\",\"Reason\",\"Reason to Leave\"],\"notes\":[\"Notes\"],\"documentUrl\":[\"Document URL\",\"Upload your Documents\"],\"submittedAt\":[\"Timestamp\",\"Submitted At\"]};\nfunction documentValue(value) {\n  const pending = Array.isArray(value) ? [...value] : [value];\n  const links = [];\n  while (pending.length) {\n    const current = pending.shift();\n    if (current === null || current === undefined) continue;\n    if (Array.isArray(current)) { pending.push(...current); continue; }\n    if (typeof current === 'object') { for (const key of ['url','href','link','value','webViewLink']) if (key in current) pending.push(current[key]); continue; }\n    const raw = String(current).trim(); if (raw) links.push(raw);\n  }\n  return links.join(', ');\n}\nconst source = $('Checkpoint').first().json.data;\nreturn $input.all().map((item, index) => {\n  const rowNumber = Number(item.json.row_number);\n  if (!Number.isInteger(rowNumber) || rowNumber < source.nextRow) throw new Error('Missing or invalid Google Sheets row_number. Do not derive row identity from item order.');\n  const entries = Object.entries(item.json); const fields = {};\n  for (const [field, names] of Object.entries(aliases)) {\n    for (const alias of [field, ...names]) {\n      const matches = entries.filter(([header]) => {const key = header.trim().toLowerCase().replace(/\\s+/gu, ' '); const expected = alias.toLowerCase(); return key === expected || key.startsWith(expected + ' ') || key.startsWith(expected + ':') || key.includes('(' + expected + ')'); });\n      const entry = matches.find(([,value]) => value !== null && String(value).trim() !== '') ?? matches[0];\n      if (field === 'documentUrl' && entry && entry[1] !== null && entry[1] !== undefined) { fields[field] = documentValue(entry[1]); if (fields[field].trim()) break; }\n      if (entry && ['string','number','boolean'].includes(typeof entry[1])) { fields[field] = String(entry[1]); if (fields[field].trim()) break; }\n    }\n  }\n  return {json: {sourceId: source.sourceId, rowNumber, fields}, pairedItem: {item: index}};\n});"
+      }
+    },
+    {
+      "id": "Preparereceipt",
+      "name": "Prepare receipt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1400,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().map((item, index) => { const body = JSON.stringify(item.json); const timestamp = new Date().toISOString(); return {json: {body, timestamp, signatureInput: timestamp + \".\" + body}, pairedItem: {item: index}}; });"
+      }
+    },
+    {
+      "id": "Signreceipt",
+      "name": "Sign receipt",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        1600,
+        0
+      ],
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.signatureInput }}",
+        "dataPropertyName": "signatureHex",
+        "encoding": "hex",
+        "binaryData": false
+      },
+      "notes": "Select a Crypto credential whose HMAC Secret matches N8N_INGESTION_SECRET."
+    },
+    {
+      "id": "Savesubmission",
+      "name": "Save submission",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1800,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Configuration').first().json.appOrigin + '/api/v1/integrations/n8n/intake/submissions' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "X-Leave-Timestamp",
+              "value": "={{ $json.timestamp }}"
+            },
+            {
+              "name": "X-Leave-Signature",
+              "value": "={{ 'sha256=' + $json.signatureHex }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "onError": "continueRegularOutput",
+      "notes": "A transport failure does not advance the database checkpoint. The next scheduled poll replays this row; other items can still be received."
+    }
+  ],
+  "connections": {
+    "Every minute": {
+      "main": [
+        [
+          {
+            "node": "Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuration": {
+      "main": [
+        [
+          {
+            "node": "Prepare checkpoint",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare checkpoint": {
+      "main": [
+        [
+          {
+            "node": "Sign checkpoint",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign checkpoint": {
+      "main": [
+        [
+          {
+            "node": "Checkpoint",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Checkpoint": {
+      "main": [
+        [
+          {
+            "node": "Read response rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read response rows": {
+      "main": [
+        [
+          {
+            "node": "Keep permitted fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep permitted fields": {
+      "main": [
+        [
+          {
+            "node": "Prepare receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare receipt": {
+      "main": [
+        [
+          {
+            "node": "Sign receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign receipt": {
+      "main": [
+        [
+          {
+            "node": "Save submission",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Riyadh",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false
+  },
+  "pinData": {}
+}

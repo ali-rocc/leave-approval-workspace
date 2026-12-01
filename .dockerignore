@@ -1,0 +1,85 @@
+# Dependencies and generated builds
+node_modules/
+.next/
+out/
+dist/
+build/
+.vercel/
+coverage/
+*.tsbuildinfo
+
+# Private environments (only sanitized examples are publishable)
+.env
+.env.*
+!.env.example
+*.env
+*.env.*
+!*.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+*service-account*.json
+.aws/
+.ssh/
+.agents/
+.codex/
+
+# Local customer data, imports, exports, recordings and backups
+.local-*/
+.public-release/
+data/*
+
+logs/
+artifacts/
+evidence/
+backups/
+exports/
+recordings/
+screenshots/
+test-results/
+playwright-report/
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.dump
+*.bak
+*.backup
+*.log
+*.zip
+*.7z
+*.tar
+*.gz
+*.lecpack
+*.xlsx
+*.xls
+*.mp4
+*.webm
+transfer-packages/
+portable/
+scripts/portable/
+scripts/clean-supabase-requests.mjs
+* Transfer Package.vbs
+Install Leave Calendar.vbs
+Open Leave Calendar.vbs
+Open n8n.vbs
+Start Leave Calendar at Login.vbs
+docs/portable-windows-migration.md
+# Known private workflow exports; publish templates with empty pinData only.
+/n8n-local/workflows/Unified Leave + Excuse - Google Sheets Intake (IF Routing).json
+/n8n-local/workflows/Leave Approvals - Email Outbox Delivery.json
+
+# Editor and operating-system state
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*.lnk
+*.tmp
+*.temp
+
+.git
+.github

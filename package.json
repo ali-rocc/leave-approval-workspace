@@ -1,0 +1,65 @@
+{
+  "name": "leave-approval-workspace",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": "24.x"
+  },
+  "overrides": {
+    "postcss": "8.5.34",
+    "sharp": "0.35.6"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "prebuild": "node scripts/check-vercel-build-environment.mjs",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "user:bootstrap": "node scripts/supabase-user-admin.mjs bootstrap",
+    "user:list": "node scripts/supabase-user-admin.mjs list",
+    "user:reset-password": "node scripts/supabase-user-admin.mjs reset-password",
+    "db:email-change:check": "node --env-file=.env.local scripts/apply-account-email-migrations.mjs",
+    "db:email-change:apply": "node --env-file=.env.local scripts/apply-account-email-migrations.mjs --apply",
+    "db:roster:replace": "node scripts/replace-employee-roster.mjs",
+    "db:roster:verify": "node scripts/replace-employee-roster.mjs --verify",
+    "db:roster:reconcile": "node scripts/reconcile-employee-departments.mjs",
+    "deploy:check": "node --env-file=.env.local scripts/check-deployment-readiness.mjs",
+    "deploy:smoke": "node scripts/check-deployed-app.mjs",
+    "n8n:build": "node scripts/build-n8n-workflow.mjs && node scripts/build-intake-workflows.mjs",
+    "notification:smoke": "node --env-file=.env.local scripts/smoke-notification-webhook.mjs",
+    "notification:wake": "node --env-file=.env.local scripts/wake-notification-webhook.mjs",
+    "verify": "npm run format:check && npm run typecheck && npm run lint && npm test && npm run build",
+    "demo:prepare": "node scripts/demo.mjs prepare",
+    "demo:start": "node scripts/demo.mjs start",
+    "demo:stop": "node scripts/demo.mjs stop",
+    "demo:smoke": "node scripts/demo-smoke.mjs",
+    "release:check": "node scripts/check-public-release.mjs"
+  },
+  "dependencies": {
+    "@visulima/disposable-email-domains": "1.0.1",
+    "next": "16.4.6",
+    "postgres": "3.4.9",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "server-only": "0.0.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "24.13.3",
+    "@types/react": "19.2.17",
+    "@types/react-dom": "19.2.3",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.4.6",
+    "prettier": "3.9.6",
+    "supabase": "2.110.0",
+    "typescript": "6.0.3",
+    "vitest": "4.1.12"
+  },
+  "description": "Staff leave and timed-excuse approvals with a coverage calendar, PostgreSQL and signed n8n intake."
+}

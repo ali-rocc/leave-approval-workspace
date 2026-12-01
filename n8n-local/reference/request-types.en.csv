@@ -1,0 +1,6 @@
+request_type_code,request_type_name
+full_day,Full Day
+one_hour_start_of_shift,One-Hour Permission - Start of Shift
+one_hour_end_of_shift,One-Hour Permission - End of Shift
+two_hour_start_of_shift,Two-Hour Permission - Start of Shift
+two_hour_end_of_shift,Two-Hour Permission - End of Shift

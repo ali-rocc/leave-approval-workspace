@@ -1,0 +1,27 @@
+# Explicit local-only overlay; never reads .env.local or connects to Supabase.
+services:
+  postgres:
+    volumes:
+      - development_postgres_data:/var/lib/postgresql/data
+  bootstrap:
+    environment:
+      SUPABASE_DATABASE_URL: postgresql://leave_calendar:${POSTGRES_PASSWORD}@postgres:5432/leave_calendar
+      SUPABASE_CA_CERT_BASE64: ""
+  app:
+    environment:
+      SUPABASE_DATABASE_URL: postgresql://leave_calendar:${POSTGRES_PASSWORD}@postgres:5432/leave_calendar
+      SUPABASE_CA_CERT_BASE64: ""
+      APP_BASE_URL: http://localhost:3000
+      N8N_NOTIFICATION_WEBHOOK_URL: http://n8n:5678/webhook/leave-approval-notifications
+  n8n:
+    environment:
+      # Browser-facing URLs use the published port; n8n still listens on 5678 internally.
+      N8N_EDITOR_BASE_URL: http://localhost:${N8N_PORT:-5679}
+      WEBHOOK_URL: http://localhost:${N8N_PORT:-5679}/
+  mailpit:
+    image: axllent/mailpit:v1.27.4
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"
+volumes:
+  development_postgres_data:

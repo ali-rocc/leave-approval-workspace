@@ -1,0 +1,95 @@
+name: leave-approval-demo
+
+x-app: &app
+  build: .
+  image: leave-approval-workspace:demo
+
+x-environment: &environment
+  LOCAL_DOCKER_DEPLOYMENT: "true"
+  SUPABASE_DATABASE_URL: postgresql://leave_calendar:${POSTGRES_PASSWORD:?Run npm run demo:prepare}@postgres:5432/leave_calendar
+  SUPABASE_CA_CERT_BASE64: ""
+  APP_BASE_URL: http://localhost:${DEMO_PORT:-3100}
+  APP_TIME_ZONE: Asia/Riyadh
+  N8N_INGESTION_SECRET: ${N8N_INGESTION_SECRET:?Run npm run demo:prepare}
+  N8N_NOTIFICATION_SECRET: ${N8N_NOTIFICATION_SECRET:?Run npm run demo:prepare}
+  N8N_NOTIFICATION_WEBHOOK_URL: http://notification-sink:8080/webhook/demo
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment: &database
+      POSTGRES_DB: leave_calendar
+      POSTGRES_USER: leave_calendar
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - demo_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U leave_calendar -d leave_calendar"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+  migrate:
+    image: postgres:17-alpine
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment: *database
+    volumes:
+      - ./docker/migrate.sh:/docker/migrate.sh:ro
+      - ./supabase/migrations:/migrations:ro
+    command: ["sh", "/docker/migrate.sh"]
+  bootstrap:
+    <<: *app
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      <<: *environment
+      DOCKER_ADMIN_EMAIL: director@example.test
+      DOCKER_ADMIN_NAME: Sample Director
+      DOCKER_ADMIN_PASSWORD: ${DOCKER_ADMIN_PASSWORD:?Run npm run demo:prepare}
+    command: ["node", "scripts/docker-bootstrap.mjs"]
+  notification-sink:
+    image: node:24-alpine
+    volumes:
+      - ./scripts/demo-notification-sink.mjs:/demo-notification-sink.mjs:ro
+    command: ["node", "/demo-notification-sink.mjs"]
+  app:
+    <<: *app
+    depends_on:
+      bootstrap:
+        condition: service_completed_successfully
+      notification-sink:
+        condition: service_started
+    environment: *environment
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+  gateway:
+    image: node:24-alpine
+    depends_on:
+      app:
+        condition: service_healthy
+    volumes:
+      - ./scripts/demo-gateway.mjs:/demo-gateway.mjs:ro
+    command: ["node", "/demo-gateway.mjs"]
+    networks: [default, ingress]
+    ports:
+      - "127.0.0.1:${DEMO_PORT:-3100}:3000"
+
+# Runtime containers cannot reach external services. This is a synthetic demo.
+networks:
+  default:
+    internal: true
+  ingress: {}
+volumes:
+  demo_postgres:

@@ -1,0 +1,84 @@
+# Standalone stack: do not combine this with compose.yaml or compose.development.yaml.
+name: leave-calendar-supabase-test
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: leave-excuse-calendar-app:supabase-test
+    restart: unless-stopped
+    env_file:
+      - ./.local-development/supabase-test/runtime.env
+    ports:
+      - "127.0.0.1:3001:3000"
+    volumes:
+      - ./scripts/supabase-test-start-guard.mjs:/app/scripts/supabase-test-start-guard.mjs:ro
+    command: ["node", "scripts/supabase-test-start-guard.mjs"]
+    depends_on:
+      notification-sink:
+        condition: service_started
+    networks:
+      - default
+      - mail_capture
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  notification-sink:
+    image: node:24-alpine
+    restart: unless-stopped
+    env_file:
+      - ./.local-development/supabase-test/mail-capture.env
+    volumes:
+      - ./scripts/supabase-test-mail-capture.mjs:/worker/mail-capture.mjs:ro
+    command: ["node", "/worker/mail-capture.mjs"]
+    depends_on:
+      mailpit:
+        condition: service_started
+    networks:
+      mail_capture:
+        aliases: ["n8n"]
+    # Capture worker and Mailpit have no external network or Gmail credentials.
+
+  mailpit:
+    image: axllent/mailpit:v1.27.4
+    restart: unless-stopped
+    environment:
+      MP_DATABASE: /data/mailpit.db
+      MP_IGNORE_DUPLICATE_IDS: "true"
+    volumes:
+      - test_mailpit_data:/data
+    networks:
+      - mail_capture
+
+  mailpit-ui:
+    image: node:24-alpine
+    restart: unless-stopped
+    command: ["node", "/proxy/mailpit-ui.mjs"]
+    volumes:
+      - ./scripts/supabase-test-mailpit-ui.mjs:/proxy/mailpit-ui.mjs:ro
+    ports:
+      - "127.0.0.1:8026:8025"
+    depends_on:
+      mailpit:
+        condition: service_started
+    networks:
+      - default
+      - mail_capture
+
+networks:
+  mail_capture:
+    internal: true
+
+volumes:
+  test_mailpit_data:

@@ -1,0 +1,40 @@
+{
+  "leave": {
+    "Timestamp": "11/14/2026 10:15:30",
+    "Employee's Name الاسم الكامل للموظف": "Local Sample Applicant",
+    "Employee's Email البريد الاكتروني للموظف": "applicant@local.test",
+    "Job Title مسمى الوظيفة": "Dental Assistant مساعد طبيب أسنان",
+    "Type of Request نوع الطلب": "Leave اجازات",
+    "Direct Supervisor \nDentist and Dental Assistant should select 1st Option,  Receptionist, administrator or worker should select 2nd Option        \n الرئيس المباشر\nالطبيب/ة و مساعد/ة طبيب الأسنان يختار الخيار الأول،  \nموظف/ة الاستقبال، اداري/ة او العامل يختار الخيار الثاني": "supervisor@local.test",
+    "Leave Type  نوع الإجازة": "Sick Leave إجازة مرضية",
+    "Reason to Leave سبب طلب الإجازة": "Synthetic leave example",
+    "Leave Start Date  تاريخ بداية الإجازة": "11/20/2026",
+    "Leave End Date  تاريخ نهاية الإجازة": "11/21/2026",
+    "Upload your Documents رفع المستندات المطلوبة": "https://drive.google.com/file/d/synthetic-first/view, https://drive.google.com/file/d/synthetic-second/view",
+    "Reason for Excuse Permission سبب الاستئذان: ": "",
+    "Excuse hours ساعات الاستئذان:": "",
+    "Excuse Date تاريخ  الاستئذان  :": "",
+    "End Excuse Time نهاية وقت الاستئذان:": "",
+    "Start Excuse Time بداية وقت الاستئذان:": "",
+    "Availability of a replacement employee وجود بديل:": ""
+  },
+  "excuse": {
+    "Timestamp": "11/14/2026 10:15:30",
+    "Employee's Name الاسم الكامل للموظف": "Local Sample Applicant",
+    "Employee's Email البريد الاكتروني للموظف": "applicant@local.test",
+    "Job Title مسمى الوظيفة": "Dental Assistant مساعد طبيب أسنان",
+    "Type of Request نوع الطلب": "Excuse استئذان",
+    "Direct Supervisor \nDentist and Dental Assistant should select 1st Option,  Receptionist, administrator or worker should select 2nd Option        \n الرئيس المباشر\nالطبيب/ة و مساعد/ة طبيب الأسنان يختار الخيار الأول،  \nموظف/ة الاستقبال، اداري/ة او العامل يختار الخيار الثاني": "supervisor@local.test",
+    "Leave Type  نوع الإجازة": "",
+    "Reason to Leave سبب طلب الإجازة": "",
+    "Leave Start Date  تاريخ بداية الإجازة": "",
+    "Leave End Date  تاريخ نهاية الإجازة": "",
+    "Upload your Documents رفع المستندات المطلوبة": "https://drive.google.com/file/d/synthetic-excuse/view",
+    "Reason for Excuse Permission سبب الاستئذان: ": "Synthetic excuse example",
+    "Excuse hours ساعات الاستئذان:": "1 hour & 30 minutes",
+    "Excuse Date تاريخ  الاستئذان  :": "11/20/2026",
+    "End Excuse Time نهاية وقت الاستئذان:": "3:30 PM",
+    "Start Excuse Time بداية وقت الاستئذان:": "2:00 PM",
+    "Availability of a replacement employee وجود بديل:": "Yes نعم"
+  }
+}

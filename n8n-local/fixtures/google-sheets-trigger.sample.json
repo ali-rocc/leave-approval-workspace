@@ -1,0 +1,15 @@
+[
+  {
+    "Timestamp": "7/22/2026 18:05:51",
+    "Employee Name": "Sample Laboratory Alpha",
+    "Employee Email": "laboratory.alpha@example.test",
+    "National / Iqama No.": "[redacted]",
+    "Job Title": "Dental Lab",
+    "Direct Supervisor": "manager.alpha@example.test",
+    "Leave Category": "Sick Leave",
+    "Reason": "Synthetic test request",
+    "Leave Start Date": "7/23/2026",
+    "Leave End Date": "7/31/2026",
+    "Document URL": "https://drive.google.com/open?id=synthetic-document-id"
+  }
+]

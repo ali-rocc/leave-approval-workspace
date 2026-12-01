@@ -1,0 +1,223 @@
+{
+  "id": "LveApprovalEmail01",
+  "name": "Leave Approvals - Email Outbox Delivery",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "leave-approval-notifications",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "815cc1d8-0f7d-44fb-8b54-3a93cf8cb201",
+      "name": "Notification Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "815cc1d8-0f7d-44fb-8b54-3a93cf8cb201",
+      "notes": "Receives an authenticated POST from the application after notification jobs are committed. Use path leave-approval-notifications, response mode Immediately, and the same scoped Header Auth credential used by the claim and acknowledgement nodes."
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 30
+            }
+          ]
+        }
+      },
+      "id": "815cc1d8-0f7d-44fb-8b54-3a93cf8cb206",
+      "name": "30-Minute Safety Sweep",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        180
+      ],
+      "notes": "Runs the Riyadh birthday check and rescues durable jobs stranded by a transient webhook or delivery failure. Normal request and account delivery still starts immediately from the authenticated webhook; this sweep runs every 30 minutes, not every minute."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://leave-workspace.example.com/api/v1/integrations/n8n/notifications/claim",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "{\"leaseSeconds\":300,\"limit\":25,\"workerId\":\"n8n-email-delivery\"}",
+        "options": {}
+      },
+      "id": "815cc1d8-0f7d-44fb-8b54-3a93cf8cb202",
+      "name": "Claim Email Jobs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        300,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "notes": "Select an HTTP Header Auth credential with name Authorization and value Bearer <N8N_NOTIFICATION_SECRET>. Replace the example app URL."
+    },
+    {
+      "parameters": {
+        "jsCode": "const jobs = $input.first().json?.data?.jobs;\nif (!Array.isArray(jobs)) throw new Error(\"Claim response did not contain data.jobs.\");\nreturn jobs.map((job) => ({ json: job }));\n"
+      },
+      "id": "815cc1d8-0f7d-44fb-8b54-3a93cf8cb203",
+      "name": "Expand Claimed Jobs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        0
+      ],
+      "notes": "Produces one item per email. Zero claimed jobs produces zero items and sends nothing."
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $json.recipientEmail }}",
+        "subject": "={{ $json.subject }}",
+        "emailType": "html",
+        "message": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "815cc1d8-0f7d-44fb-8b54-3a93cf8cb204",
+      "name": "Send Approval Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        900,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "notes": "Select the Google Workspace/Gmail credential used to send account and approval messages. Transient failures retry up to three times. This workflow stores neither successful nor failed execution payloads because confirmation links are sensitive."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://leave-workspace.example.com/api/v1/integrations/n8n/notifications/' + $('Expand Claimed Jobs').item.json.id + '/ack' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ JSON.stringify({ leaseToken: $('Expand Claimed Jobs').item.json.leaseToken, providerMessageId: String($json.id || $json.threadId || '') }) }}",
+        "options": {}
+      },
+      "id": "815cc1d8-0f7d-44fb-8b54-3a93cf8cb205",
+      "name": "Acknowledge Delivery",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "notes": "Uses the same scoped Header Auth credential. For local Docker testing, replace the entire URL field with: ={{ 'http://host.docker.internal:3000/api/v1/integrations/n8n/notifications/' + $('Expand Claimed Jobs').item.json.id + '/ack' }}. Acknowledgement is idempotent for the active lease."
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Notification Webhook": {
+      "main": [
+        [
+          {
+            "node": "Claim Email Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "30-Minute Safety Sweep": {
+      "main": [
+        [
+          {
+            "node": "Claim Email Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim Email Jobs": {
+      "main": [
+        [
+          {
+            "node": "Expand Claimed Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Expand Claimed Jobs": {
+      "main": [
+        [
+          {
+            "node": "Send Approval Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Approval Email": {
+      "main": [
+        [
+          {
+            "node": "Acknowledge Delivery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Riyadh",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none"
+  },
+  "versionId": "815cc1d8-0f7d-44fb-8b54-3a93cf8cb299",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

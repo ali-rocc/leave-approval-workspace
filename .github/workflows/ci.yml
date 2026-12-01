@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verify application
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: "true"
+      APP_BASE_URL: https://leave-workspace.example.test
+      APP_TIME_ZONE: Asia/Riyadh
+      N8N_INGESTION_SECRET: ci-only-ingestion-secret-000000000000000000000000
+      N8N_NOTIFICATION_SECRET: ci-only-notification-secret-0000000000000000000000
+      N8N_NOTIFICATION_WEBHOOK_URL: https://automation.example.test/webhook/leave-approval-notifications
+      SUPABASE_DATABASE_URL: postgresql://postgres:ci-only-password@127.0.0.1:5432/leave_calendar_ci
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.x
+          cache: npm
+
+      - name: Install exact dependencies
+        run: npm ci
+
+      - name: Check formatting
+        run: npm run format:check
+
+      - name: Check types
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Check public release files
+        run: npm run release:check
+
+      - name: Scan Git history for secrets
+        run: >-
+          docker run --rm -v "$PWD:/repo:ro"
+          zricethezav/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+          git /repo --redact --no-banner
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build production application
+        run: npm run build

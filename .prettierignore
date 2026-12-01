@@ -1,0 +1,11 @@
+.next
+coverage
+node_modules
+package-lock.json
+n8n-local/workflows/*.json
+n8n-local/v2/*.json
+supabase/config.toml
+supabase/.temp
+.local-*/
+.env
+.env.*

@@ -1,0 +1,9 @@
+Doctors	Nursing	Radiology	Sterilization	Laboratory	Reception	Departments	Request Types
+Dr. Sample Alpha	Sample Dental Assistant Alpha	Sample Radiology Alpha	Sample Sterilization Alpha	Sample Laboratory Alpha	Sample Reception Alpha	Doctors	Full Day
+Dr. Sample Bravo	Sample Dental Assistant Bravo	Sample Radiology Bravo	Sample Sterilization Bravo	Sample Laboratory Bravo	Sample Reception Bravo	Nursing	One-Hour Permission - Start of Shift
+Dr. Sample Charlie	Sample Dental Assistant Charlie				Sample Reception Charlie	Radiology	One-Hour Permission - End of Shift
+Dr. Sample Delta	Sample Dental Assistant Delta					Sterilization	Two-Hour Permission - Start of Shift
+Dr. Sample Echo						Laboratory	Two-Hour Permission - End of Shift
+Dr. Sample Foxtrot						Reception
+Dr. Sample Golf
+Dr. Sample Hotel

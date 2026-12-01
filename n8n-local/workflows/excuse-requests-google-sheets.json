@@ -1,0 +1,213 @@
+{
+  "id": "ExcSheetIntake01",
+  "name": "Excuse Requests - Google Sheets Intake",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_EXCUSE_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Form Responses 1",
+          "mode": "name"
+        },
+        "event": "rowAdded",
+        "options": {}
+      },
+      "id": "915cc1d8-0f7d-44fb-8b54-3a93cf8ca101",
+      "name": "Google Sheets Trigger",
+      "type": "n8n-nodes-base.googleSheetsTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "notes": "Select the Google credential and response sheet linked to the Excuse Request Form."
+    },
+    {
+      "parameters": {
+        "jsCode": "const sourceId = \"sample-excuse-form\";\n\nfunction compact(value) {\n  return String(value ?? \"\")\n    .replace(/\\s+/g, \" \")\n    .trim();\n}\n\nfunction normalizeRequestKind(value) {\n  const normalized = compact(value).toLowerCase();\n  if (normalized === \"excuse\") return \"excuse\";\n  if (normalized.startsWith(\"excuse \")) {\n    const suffix = normalized.slice(\"excuse\".length).trim();\n    if (/[\\u0600-\\u06ff]/u.test(suffix)) return \"excuse\";\n  }\n  return normalized;\n}\n\nfunction normalizeHeader(value) {\n  return compact(value)\n    .normalize(\"NFKC\")\n    .replace(/[\\u2018\\u2019]/g, \"'\")\n    .toLowerCase()\n    .replace(/&/g, \" and \")\n    .replace(/[^a-z0-9']+/g, \" \")\n    .replace(/\\s+/g, \" \")\n    .trim();\n}\n\nfunction findValue(row, aliases) {\n  const entries = Object.entries(row).map(([header, value]) => [\n    normalizeHeader(header),\n    value,\n  ]);\n\n  for (const alias of aliases) {\n    const normalizedAlias = normalizeHeader(alias);\n    for (const [normalizedHeader, value] of entries) {\n      if (\n        normalizedHeader === normalizedAlias ||\n        normalizedHeader.startsWith(`${normalizedAlias} `)\n      ) {\n        return value;\n      }\n    }\n  }\n\n  return undefined;\n}\n\nfunction parseDate(value, fieldName) {\n  const raw = compact(value);\n  const isoMatch = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(raw);\n  const usMatch = /^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})$/.exec(raw);\n\n  let year;\n  let month;\n  let day;\n\n  if (isoMatch) {\n    [, year, month, day] = isoMatch;\n  } else if (usMatch) {\n    [, month, day, year] = usMatch;\n    month = month.padStart(2, \"0\");\n    day = day.padStart(2, \"0\");\n  } else {\n    throw new Error(`${fieldName} must use M/D/YYYY or YYYY-MM-DD.`);\n  }\n\n  const result = `${year}-${month}-${day}`;\n  const parsed = new Date(`${result}T00:00:00Z`);\n  if (\n    Number.isNaN(parsed.valueOf()) ||\n    parsed.toISOString().slice(0, 10) !== result\n  ) {\n    throw new Error(`${fieldName} is not a valid calendar date.`);\n  }\n\n  return result;\n}\n\nfunction parseRiyadhTimestamp(value) {\n  const raw = compact(value);\n  const localMatch =\n    /^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})\\s+(\\d{1,2}):(\\d{2})(?::(\\d{2}))?\\s*(am|pm)?$/i.exec(\n      raw,\n    );\n\n  if (localMatch) {\n    const [, month, day, year, rawHour, minute, rawSecond, meridiem] =\n      localMatch;\n    let hour = Number(rawHour);\n    const second = rawSecond ?? \"00\";\n\n    if (meridiem) {\n      if (hour < 1 || hour > 12) {\n        throw new Error(\"Timestamp is not a valid Riyadh date and time.\");\n      }\n      if (hour === 12) hour = 0;\n      if (meridiem.toLowerCase() === \"pm\") hour += 12;\n    } else if (hour > 23) {\n      throw new Error(\"Timestamp is not a valid Riyadh date and time.\");\n    }\n\n    const iso = `${year}-${month.padStart(2, \"0\")}-${day.padStart(2, \"0\")}T${String(hour).padStart(2, \"0\")}:${minute}:${second}+03:00`;\n    const parsed = new Date(iso);\n    if (Number.isNaN(parsed.valueOf())) {\n      throw new Error(\"Timestamp is not a valid Riyadh date and time.\");\n    }\n    return parsed.toISOString();\n  }\n\n  if (!/(?:Z|[+-]\\d{2}:\\d{2})$/.test(raw)) {\n    throw new Error(\"Timestamp is not a recognized date and time.\");\n  }\n  const parsed = new Date(raw);\n  if (Number.isNaN(parsed.valueOf())) {\n    throw new Error(\"Timestamp is not a recognized date and time.\");\n  }\n  return parsed.toISOString();\n}\n\nfunction parseTime(value, fieldName) {\n  const raw = compact(value)\n    .toLowerCase()\n    .replace(/\\./g, \"\")\n    .replace(/\\s+/g, \" \");\n  const match = /^(\\d{1,2}):(\\d{2})(?::(\\d{2}))?\\s*(am|pm)?$/.exec(raw);\n  if (!match) {\n    throw new Error(\n      `${fieldName} must use a recognized time such as 09:30 or 2:30 PM.`,\n    );\n  }\n\n  const [, rawHour, minute, rawSecond, meridiem] = match;\n  let hour = Number(rawHour);\n  const second = Number(rawSecond ?? \"0\");\n  if (Number(minute) > 59 || second > 59) {\n    throw new Error(`${fieldName} is not a valid time.`);\n  }\n  if (second !== 0) {\n    throw new Error(`${fieldName} must use whole minutes.`);\n  }\n\n  if (meridiem) {\n    if (hour < 1 || hour > 12) {\n      throw new Error(`${fieldName} is not a valid time.`);\n    }\n    if (hour === 12) hour = 0;\n    if (meridiem === \"pm\") hour += 12;\n  } else if (hour > 23) {\n    throw new Error(`${fieldName} is not a valid time.`);\n  }\n\n  return `${String(hour).padStart(2, \"0\")}:${minute}`;\n}\n\nfunction timeToMinutes(value) {\n  const [hour, minute] = value.split(\":\").map(Number);\n  return hour * 60 + minute;\n}\n\nfunction documentLinkCandidates(value) {\n  const pending = Array.isArray(value) ? [...value] : [value];\n  const candidates = [];\n\n  while (pending.length > 0) {\n    const current = pending.shift();\n    if (current === null || current === undefined) continue;\n    if (Array.isArray(current)) {\n      pending.push(...current);\n      continue;\n    }\n    if (typeof current === \"object\") {\n      for (const key of [\"url\", \"href\", \"link\", \"value\", \"webViewLink\"]) {\n        if (key in current) pending.push(current[key]);\n      }\n      continue;\n    }\n\n    const raw = compact(current);\n    if (!raw) continue;\n    const links = raw.match(/https?:\\/\\/[^\\s,;\"'<>]+/g) || [];\n    candidates.push(...(links.length ? links : [raw]));\n  }\n\n  return candidates;\n}\n\nfunction normalizeDocumentUrl(value) {\n  for (const rawCandidate of documentLinkCandidates(value)) {\n    const candidate = rawCandidate\n      .replace(/^[\\[(<{]+/g, \"\")\n      .replace(/[\\])>},.]+$/g, \"\");\n    if (\n      /^https:\\/\\/(?:drive\\.google\\.com|docs\\.google\\.com)(?=\\/|[?#]|$)[^\\s]*$/i.test(\n        candidate,\n      )\n    ) {\n      return candidate;\n    }\n  }\n  throw new Error(\n    \"Supporting document must be a valid HTTPS Google Drive link.\",\n  );\n}\n\nfunction normalizeDuration(value) {\n  const normalized = compact(value)\n    .toLowerCase()\n    .replace(/[\\u2013\\u2014-]/g, \" \")\n    .replace(/&/g, \" and \")\n    .replace(/\\s+/g, \" \")\n    .trim();\n  const durations = new Map([\n    [\"30 minute\", [\"excuse_30_minutes\", 30]],\n    [\"30 minutes\", [\"excuse_30_minutes\", 30]],\n    [\"30 min\", [\"excuse_30_minutes\", 30]],\n    [\"30 mins\", [\"excuse_30_minutes\", 30]],\n    [\"half hour\", [\"excuse_30_minutes\", 30]],\n    [\"half an hour\", [\"excuse_30_minutes\", 30]],\n    [\"0.5 hour\", [\"excuse_30_minutes\", 30]],\n    [\"1 hour\", [\"excuse_60_minutes\", 60]],\n    [\"one hour\", [\"excuse_60_minutes\", 60]],\n    [\"60 minute\", [\"excuse_60_minutes\", 60]],\n    [\"60 minutes\", [\"excuse_60_minutes\", 60]],\n    [\"1 hour and 30 minutes\", [\"excuse_90_minutes\", 90]],\n    [\"1 hour 30 minutes\", [\"excuse_90_minutes\", 90]],\n    [\"one hour and 30 minutes\", [\"excuse_90_minutes\", 90]],\n    [\"one and a half hours\", [\"excuse_90_minutes\", 90]],\n    [\"1.5 hours\", [\"excuse_90_minutes\", 90]],\n    [\"90 minute\", [\"excuse_90_minutes\", 90]],\n    [\"90 minutes\", [\"excuse_90_minutes\", 90]],\n    [\"2 hour\", [\"excuse_120_minutes\", 120]],\n    [\"2 hours\", [\"excuse_120_minutes\", 120]],\n    [\"two hours\", [\"excuse_120_minutes\", 120]],\n    [\"120 minute\", [\"excuse_120_minutes\", 120]],\n    [\"120 minutes\", [\"excuse_120_minutes\", 120]],\n  ]);\n  const duration = durations.get(normalized);\n  if (!duration) {\n    throw new Error(`Unsupported Excuse hours: ${value || \"blank\"}.`);\n  }\n  return { leaveType: duration[0], minutes: duration[1] };\n}\n\nfunction normalizeReplacement(value) {\n  const raw = compact(value);\n  const normalized = raw.toLowerCase();\n  if ([\"yes\", \"y\", \"available\"].includes(normalized)) {\n    return { replacementAvailability: \"yes\" };\n  }\n  if ([\"no\", \"n\", \"not available\"].includes(normalized)) {\n    return { replacementAvailability: \"no\" };\n  }\n  if (!raw) {\n    throw new Error(\"Availability of a replacement employee is required.\");\n  }\n  if (normalized === \"other\") {\n    throw new Error(\n      \"Replacement availability set to Other must include the entered detail.\",\n    );\n  }\n\n  const detail = raw.replace(/^other\\s*:\\s*/i, \"\").trim();\n  if (!detail) {\n    throw new Error(\n      \"Replacement availability set to Other must include the entered detail.\",\n    );\n  }\n  return {\n    replacementAvailability: \"other\",\n    replacementDetails: detail,\n  };\n}\n\nfunction inferDepartment(explicitDepartment, jobTitle) {\n  const departmentAliases = {\n    doctor: \"doctors\",\n    doctors: \"doctors\",\n    laboratory: \"laboratory\",\n    lab: \"laboratory\",\n    nursing: \"nursing\",\n    nurse: \"nursing\",\n    radiology: \"radiology\",\n    reception: \"reception\",\n    receptionist: \"reception\",\n    sterilization: \"sterilization\",\n    accounting: \"accounting\",\n    accountant: \"accounting\",\n    inventory: \"inventory\",\n    administrator: \"reception\",\n  };\n  const explicit = compact(explicitDepartment).toLowerCase();\n  if (explicit) {\n    const departmentCode = departmentAliases[explicit];\n    if (!departmentCode) {\n      throw new Error(`Unsupported Department: ${explicitDepartment}.`);\n    }\n    return departmentCode;\n  }\n\n  const normalizedJobTitle = compact(jobTitle).toLowerCase();\n  if (!normalizedJobTitle) return undefined;\n\n  const jobTitleRules = [\n    [/dental lab|laboratory|lab technician/, \"laboratory\"],\n    [/dentist|doctor/, \"doctors\"],\n    [/dental assistant|nurs/, \"nursing\"],\n    [/radiology|x-?ray/, \"radiology\"],\n    [/sterili[sz]ation/, \"sterilization\"],\n    [/reception|receptionist|administrator/, \"reception\"],\n    [/accountant|accounting/, \"accounting\"],\n    [/inventory/, \"inventory\"],\n  ];\n\n  for (const [pattern, departmentCode] of jobTitleRules) {\n    if (pattern.test(normalizedJobTitle)) {\n      return departmentCode;\n    }\n  }\n\n  throw new Error(\n    `Unable to resolve a department from Job title: ${jobTitle}. Add the job title mapping.`,\n  );\n}\n\n// A deterministic 128-bit fingerprint for idempotency. This intentionally uses\n// only JavaScript supported directly by the n8n Code sandbox.\nfunction stableFingerprint(value) {\n  let h1 = 1779033703;\n  let h2 = 3144134277;\n  let h3 = 1013904242;\n  let h4 = 2773480762;\n\n  for (let index = 0; index < value.length; index += 1) {\n    const code = value.charCodeAt(index);\n    h1 = h2 ^ Math.imul(h1 ^ code, 597399067);\n    h2 = h3 ^ Math.imul(h2 ^ code, 2869860233);\n    h3 = h4 ^ Math.imul(h3 ^ code, 951274213);\n    h4 = h1 ^ Math.imul(h4 ^ code, 2716044179);\n  }\n\n  h1 = Math.imul(h3 ^ (h1 >>> 18), 597399067);\n  h2 = Math.imul(h4 ^ (h2 >>> 22), 2869860233);\n  h3 = Math.imul(h1 ^ (h3 >>> 17), 951274213);\n  h4 = Math.imul(h2 ^ (h4 >>> 19), 2716044179);\n\n  return [h1, h2, h3, h4]\n    .map((part) => (part >>> 0).toString(16).padStart(8, \"0\"))\n    .join(\"\");\n}\n\nfunction normalizeRow(row) {\n  const submittedRequestKind = normalizeRequestKind(\n    findValue(row, [\"Type of Request\"]),\n  );\n  if (submittedRequestKind && submittedRequestKind !== \"excuse\") {\n    throw new Error(\n      `This excuse normalizer received Type of Request: ${submittedRequestKind}.`,\n    );\n  }\n\n  const timestamp = findValue(row, [\"Timestamp\"]);\n  const employeeName = compact(\n    findValue(row, [\"Name\", \"Employee Name\", \"Employee's Name\"]),\n  );\n  const employeeEmail = compact(\n    findValue(row, [\"Email Address\", \"Employee Email\", \"Employee's Email\"]),\n  ).toLowerCase();\n  const jobTitle = compact(\n    findValue(row, [\"Job Title\", \"Job title مسمى الوظيفي\"]),\n  );\n  const explicitDepartment = findValue(row, [\"Department\", \"Departments\"]);\n  const reason = compact(\n    findValue(row, [\"Reason for Excuse Permission\", \"Excuse Reason\", \"Reason\"]),\n  );\n  const rawDuration = findValue(row, [\n    \"Excuse hours\",\n    \"Excuse Duration\",\n    \"Duration\",\n  ]);\n  const rawDate = findValue(row, [\"Excuse Date\", \"Date\"]);\n  const rawTimeOut = findValue(row, [\"Time Out\", \"Out Time\"]);\n  const rawTimeIn = findValue(row, [\"Time In\", \"Return Time\"]);\n  const rawReplacement = findValue(row, [\n    \"Availability of a replacement employee\",\n    \"Replacement Employee Available\",\n    \"Replacement Availability\",\n  ]);\n  const rawDocument = findValue(row, [\"Document URL\", \"Upload your Documents\"]);\n  const supervisorEmail = compact(\n    findValue(row, [\n      \"Direct Supervisor Email\",\n      \"Direct Supervisor\",\n      \"Supervisor Email\",\n    ]),\n  ).toLowerCase();\n  const rowNumber = compact(findValue(row, [\"row_number\", \"Row Number\"]));\n\n  if (!employeeName) throw new Error(\"Name is required.\");\n  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(employeeEmail)) {\n    throw new Error(\"Email Address is invalid.\");\n  }\n  if (supervisorEmail && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(supervisorEmail)) {\n    throw new Error(\"Direct Supervisor Email must be a valid email address.\");\n  }\n  if (!reason) throw new Error(\"Reason for Excuse Permission is required.\");\n\n  const excuseDate = parseDate(rawDate, \"Excuse Date\");\n  const timeOut = parseTime(rawTimeOut, \"Time Out\");\n  const timeIn = parseTime(rawTimeIn, \"Time In\");\n  const duration = normalizeDuration(rawDuration);\n  const actualMinutes = timeToMinutes(timeIn) - timeToMinutes(timeOut);\n  if (actualMinutes <= 0) {\n    throw new Error(\"Time In must be after Time Out on the same day.\");\n  }\n  if (actualMinutes !== duration.minutes) {\n    throw new Error(\n      `Excuse hours says ${duration.minutes} minutes, but Time Out and Time In span ${actualMinutes} minutes.`,\n    );\n  }\n\n  const replacement = normalizeReplacement(rawReplacement);\n  const departmentCode = inferDepartment(explicitDepartment, jobTitle);\n  const submittedAt = parseRiyadhTimestamp(timestamp);\n  const sourceIdentity =\n    rowNumber ||\n    [timestamp, employeeEmail, excuseDate, timeOut, timeIn].join(\"|\");\n  const externalHash = stableFingerprint(`${sourceId}|${sourceIdentity}`);\n\n  return {\n    externalRequestId: `google-forms-excuse:${externalHash}`,\n    requestKind: \"excuse\",\n    employeeName,\n    employeeEmail,\n    ...(supervisorEmail ? { supervisorEmail } : {}),\n    ...(departmentCode ? { departmentCode } : {}),\n    leaveType: duration.leaveType,\n    leaveCategory: \"Excuse\",\n    startDate: excuseDate,\n    endDate: excuseDate,\n    startTime: timeOut,\n    endTime: timeIn,\n    reason,\n    notes: jobTitle ? `Job title: ${jobTitle}` : \"\",\n    ...(compact(rawDocument)\n      ? { documentUrl: normalizeDocumentUrl(rawDocument) }\n      : {}),\n    ...replacement,\n    source: \"google_forms_excuse\",\n    submittedAt,\n  };\n}\n\nreturn $input.all().map((item, index) => ({\n  json: {\n    payload: normalizeRow(item.json),\n  },\n  pairedItem: { item: index },\n}));\n"
+      },
+      "id": "915cc1d8-0f7d-44fb-8b54-3a93cf8ca102",
+      "name": "Normalize & Validate Excuse",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        300,
+        0
+      ],
+      "notes": "Maps the excuse-form headers and job title for department-manager routing, validates the duration against Time Out/Time In, and generates a stable external request ID."
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map((item, index) => {\n  const signatureTimestamp = new Date().toISOString();\n  const body = JSON.stringify(item.json.payload);\n\n  return {\n    json: {\n      ...item.json,\n      body,\n      signatureInput: `${signatureTimestamp}.${body}`,\n      signatureTimestamp,\n    },\n    pairedItem: { item: index },\n  };\n});\n"
+      },
+      "id": "915cc1d8-0f7d-44fb-8b54-3a93cf8ca103",
+      "name": "Prepare Signed Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        0
+      ],
+      "notes": "Creates the exact JSON body and timestamp without importing any Node modules."
+    },
+    {
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.signatureInput }}",
+        "dataPropertyName": "signatureHex",
+        "encoding": "hex",
+        "binaryData": false
+      },
+      "id": "915cc1d8-0f7d-44fb-8b54-3a93cf8ca106",
+      "name": "HMAC SHA-256",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        900,
+        0
+      ],
+      "notes": "Select the existing n8n Crypto credential whose HMAC Secret matches N8N_INGESTION_SECRET."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://leave-workspace.example.com/api/v1/excuse-requests",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "X-Leave-Timestamp",
+              "value": "={{ $json.signatureTimestamp }}"
+            },
+            {
+              "name": "X-Leave-Signature",
+              "value": "={{ 'sha256=' + $json.signatureHex }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "915cc1d8-0f7d-44fb-8b54-3a93cf8ca104",
+      "name": "POST Excuse Request",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "notes": "Retries are safe because the application enforces idempotency. Replace the example origin with the deployed APP_BASE_URL."
+    },
+    {
+      "parameters": {},
+      "id": "915cc1d8-0f7d-44fb-8b54-3a93cf8ca105",
+      "name": "Stored or Replay Confirmed",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1500,
+        0
+      ],
+      "notes": "Reached only after the API accepts a new excuse or confirms an idempotent replay."
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Google Sheets Trigger": {
+      "main": [
+        [
+          {
+            "node": "Normalize & Validate Excuse",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize & Validate Excuse": {
+      "main": [
+        [
+          {
+            "node": "Prepare Signed Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Signed Request": {
+      "main": [
+        [
+          {
+            "node": "HMAC SHA-256",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HMAC SHA-256": {
+      "main": [
+        [
+          {
+            "node": "POST Excuse Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST Excuse Request": {
+      "main": [
+        [
+          {
+            "node": "Stored or Replay Confirmed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Riyadh",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none"
+  },
+  "versionId": "915cc1d8-0f7d-44fb-8b54-3a93cf8ca199",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
