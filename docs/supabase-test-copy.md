@@ -363,8 +363,8 @@ project relinking, migration-history repair or source database write is needed.
 
 Migration `202611220028_service_year_leave.sql` adds employment profiles,
 confirmed contracts, dated leave periods, an immutable transaction ledger and
-HR reminder jobs. The runtime guard requires the exact test project
-the configured test project, app URL `http://127.0.0.1:3001` and
+HR reminder jobs. The runtime guard requires the configured test project, a different protected
+source project, app URL `http://127.0.0.1:3001` and
 `ENABLE_SERVICE_LEAVE=true`. The production project is excluded.
 
 1. Open **Annual leave → Employment & leave years** as HR or Director.

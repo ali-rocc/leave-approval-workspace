@@ -15,7 +15,6 @@ if (!fs.existsSync(".env.demo")) {
     [
       "# Synthetic local demo only. Never commit this file.",
       "DEMO_PORT=3100",
-      "DEMO_DATABASE_PORT=55432",
       `POSTGRES_PASSWORD=${secret()}`,
       `N8N_INGESTION_SECRET=${secret()}`,
       `N8N_NOTIFICATION_SECRET=${secret()}`,

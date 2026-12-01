@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-const container = "leave-excuse-calendar-n8n-1";
+const container = "leave-approval-workspace-n8n-1";
 
 // n8n 2.31.5's offline unpublish command can leave webhook_entity rows behind.
 // Only remove this known development endpoint from an unpublished former owner.
@@ -21,7 +21,7 @@ export function repairDevelopmentWebhook(workflowId = "DevCapturedEmailV2") {
     throw new Error("Expected the development n8n binding on port 5679");
   execFileSync("docker", [
     "exec",
-    "leave-excuse-calendar-app-1",
+    "leave-approval-workspace-app-1",
     "node",
     "-e",
     "if(new URL(process.env.SUPABASE_DATABASE_URL).hostname!=='postgres')process.exit(1)",

@@ -144,12 +144,14 @@ suite.sequential("durable intake with real Postgres", () => {
     expect(bad.applicant_email).toBe("intake@example.test");
     expect(bad.assigned_supervisor_id).toBe(manager.id);
     expect(bad.notifications.map((n) => n.recipient_email).sort()).toEqual(
-      [director.email, manager.email, hr.email, "intake@example.test"].sort(),
+      [director.email, hr.email, "intake@example.test"].sort(),
     );
-    expect((await getSubmissionDetail(sql, manager, bad.id)).id).toBe(bad.id);
+    await expect(
+      getSubmissionDetail(sql, manager, bad.id),
+    ).rejects.toMatchObject({ status: 403 });
     await expect(
       getSubmissionDetail(sql, otherManager, bad.id),
-    ).rejects.toMatchObject({ status: 404 });
+    ).rejects.toMatchObject({ status: 403 });
     await expect(
       listSubmissions(
         sql,
@@ -157,7 +159,10 @@ suite.sequential("durable intake with real Postgres", () => {
         submissionQuerySchema.parse({}),
       ),
     ).rejects.toMatchObject({ status: 403 });
-    expect((await submissionSummary(sql, manager)).needs_attention).toBe(1);
+    await expect(submissionSummary(sql, manager)).rejects.toMatchObject({
+      status: 403,
+    });
+    expect((await submissionSummary(sql, hr)).needs_attention).toBe(1);
     await expect(
       actOnSubmission(sql, manager, bad.id, {
         action: "dismiss",
@@ -295,8 +300,8 @@ suite.sequential("durable intake with real Postgres", () => {
       sql`select * from public.claim_intake_notification_jobs(25, 'b', 300)`,
     ]);
     const ids = claims.flat().map((j) => j.id);
-    expect(ids.length).toBe(4);
-    expect(new Set(ids).size).toBe(4);
+    expect(ids.length).toBe(3);
+    expect(new Set(ids).size).toBe(3);
     const job = claims.flat()[0]!;
     const [ack] =
       await sql`select public.ack_email_notification_job(${job.id}::uuid, ${job.lease_token}::uuid, 'test-email') as ok`;
@@ -329,7 +334,7 @@ suite.sequential("durable intake with real Postgres", () => {
       next_attempt_at: null,
       request_id: null,
     });
-    expect(exhausted.notifications).toHaveLength(3);
+    expect(exhausted.notifications).toHaveLength(2);
     expect(
       exhausted.notifications.every(
         (n) => n.event_type === "submission_staff_issue",
@@ -370,7 +375,7 @@ suite.sequential("durable intake with real Postgres", () => {
     });
   });
 
-  it("removes a previous supervisor's access when a correction has no matching assignment", async () => {
+  it("clears supervisor routing after an unmatched correction and keeps issue details private", async () => {
     const receipt = await receive(11, { ...valid, employeeEmail: "wrong" });
     await processIntakeSubmissions(sql);
     const before = await detail(receipt.submissionId);
@@ -389,7 +394,7 @@ suite.sequential("durable intake with real Postgres", () => {
     expect(after.employee_id).toBeNull();
     await expect(
       getSubmissionDetail(sql, manager, after.id),
-    ).rejects.toMatchObject({ status: 404 });
+    ).rejects.toMatchObject({ status: 403 });
   });
 
   it("receives Google Sheets Trigger events without invented row numbers and deduplicates retries", async () => {

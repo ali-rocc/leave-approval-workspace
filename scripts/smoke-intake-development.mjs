@@ -94,7 +94,7 @@ try {
   assert.equal((await api("/api/v1/submissions", viewer)).status, 403);
   const route = `/api/v1/submissions/${bad.submissionId}`;
   const detail = await data(await api(route, director));
-  assert.equal((await api(route, supervisor)).status, 200);
+  assert.equal((await api(route, supervisor)).status, 403);
   const mutation = {
     action: "correct_retry",
     version: detail.version,
@@ -125,7 +125,7 @@ try {
       messages.filter(
         (m) =>
           m.Subject === "Submission needs attention: Local Sample Applicant",
-      ).length >= 3
+      ).length >= 2
     )
       break;
     await new Promise((resolve) => setTimeout(resolve, 1500));
@@ -137,12 +137,12 @@ try {
   assert.ok(
     messages.filter(
       (m) => m.Subject === "Submission needs attention: Local Sample Applicant",
-    ).length >= 3,
+    ).length >= 2,
     "Staff issue emails not captured",
   );
   const [delivery] =
     await sql`select count(*)::int as total from public.notification_outbox where intake_submission_id=${bad.submissionId} and status='sent'`;
-  assert.equal(delivery.total, 4);
+  assert.equal(delivery.total, 3);
   const corrected = await data(await api(route + "/actions", hr, mutation));
   assert.equal(corrected.state, "processed");
   assert.equal(corrected.original_values.employeeEmail, "incorrect");

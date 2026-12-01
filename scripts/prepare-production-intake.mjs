@@ -220,7 +220,7 @@ node --env-file=.env.server scripts/intake-source.mjs ${sourceId} "Unified produ
 \`\`\`
 
 6. The email-outbox.json file adds a 30-minute rescue schedule to the existing Gmail claim/send/ack flow. Check all four credential selections. Disable the old email worker before activating this replacement: both use the same webhook path. Keep the configured app notification webhook URL and secret consistent. No extra Gmail branch is required for submission errors.
-7. Activate intake and recovery after the source is registered and the V2 app is ready. Resume forms and verify synthetic valid/invalid submissions, supervisor/director visibility, email delivery and correction. Avoid running old and new intake on the same rows.
+7. Activate intake and recovery after the source is registered and the V2 app is ready. Resume forms and verify synthetic valid/invalid submissions, supervisor approval access and HR/director issue access, email delivery and correction. Avoid running old and new intake on the same rows.
 
 The app origin preserved from the exports is ${bundle.source.appOrigin}. Verify reachability from the server n8n container; the exports do not establish the app's database location or deployment environment.
 `,

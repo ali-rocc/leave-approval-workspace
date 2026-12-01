@@ -13,9 +13,8 @@ are separate from this setup.
 For the separate Supabase test app on **port 3001**, use the published
 **TEST - Supabase** workflows described in
 [the test-copy guide](supabase-test-copy.md#google-form-responses-and-submission-issues-on-port-3001).
-The DEV workflows in this guide still target port 3000. The local DEV Gmail workflow
-is currently unpublished during Supabase-copy testing; test emails are captured
-at http://127.0.0.1:8026. Keep Gmail unpublished while using the shared test form.
+The DEV workflows in this guide target port 3000. When using a separate test
+stack, keep any Gmail sender inactive until its recipient handling is verified.
 
 The development copies build on these two supplied files:
 
@@ -34,9 +33,10 @@ bad answers or approve requests.
 
 **1. Open the development stack.**
 
-Start Docker Desktop. If the containers are stopped, double-click
-`Start Development.cmd`. Open http://localhost:5679 and sign in with your existing
-n8n owner account. The app accounts in `.local-development/login.txt` are for the
+Start Docker Desktop and follow the explicit setup commands in
+[the n8n development section](v2-submission-intake.md#local-development-on-this-computer).
+The Windows launchers start the simpler isolated demo instead. Open
+http://localhost:5679 and create or sign in to your own n8n owner account. The app accounts in `.local-development/login.txt` are for the
 calendar app, not for n8n.
 
 **2. Find the installed workflows.**

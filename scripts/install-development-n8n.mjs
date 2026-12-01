@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { repairDevelopmentWebhook } from "./repair-development-webhooks.mjs";
 import "./prepare-development-n8n.mjs";
 
-const container = "leave-excuse-calendar-n8n-1";
+const container = "leave-approval-workspace-n8n-1";
 const useMailpit = process.argv.includes("--mailpit");
 // Check the exact development instance before importing or disabling anything.
 const [instance] = JSON.parse(
@@ -18,7 +18,7 @@ const checkApp =
   "const u=new URL(process.env.SUPABASE_DATABASE_URL); if(u.hostname!=='postgres')process.exit(1);";
 execFileSync("docker", [
   "exec",
-  "leave-excuse-calendar-app-1",
+  "leave-approval-workspace-app-1",
   "node",
   "-e",
   checkApp,

@@ -82,7 +82,7 @@ async function main() {
     return JSON.parse(
       execFileSync(
         "docker",
-        ["exec", "-i", "leave-excuse-calendar-n8n-1", "node"],
+        ["exec", "-i", "leave-approval-workspace-n8n-1", "node"],
         { input: code, encoding: "utf8" },
       ),
     );

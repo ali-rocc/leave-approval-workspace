@@ -12,7 +12,7 @@ import {
 } from "./supabase-test-config.mjs";
 
 // Add separate test workflows; never reimport or retarget the existing demo.
-const container = "leave-excuse-calendar-n8n-1";
+const container = "leave-approval-workspace-n8n-1";
 const appContainer = "leave-calendar-supabase-test-app-1";
 const origin = "http://host.docker.internal:3001";
 const sourceId = "supabase-test-unified-form";

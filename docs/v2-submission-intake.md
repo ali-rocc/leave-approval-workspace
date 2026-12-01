@@ -11,7 +11,7 @@ The default development installer now prepares those copies and disables Mailpit
 delivery. The scheduled physical-row reader below remains a separate option; its
 checkpoint/first-row instructions do not apply to the trigger-based copy.
 
-Every new form response is saved before business validation. Invalid responses appear in **Submission issues** and remain outside the approval calendar until corrected. Supervisors see submissions assigned to them; HR and Medical Directors can see all and correct, retry or dismiss with an audit note. Viewers cannot access submissions. Applicants receive an explanation by email; they do not need an app account.
+Every new form response is saved before business validation. Invalid responses appear in **Submission issues** and remain outside the approval calendar until corrected. HR and Medical Directors can see all submissions and correct, retry or dismiss with an audit note. Supervisors and viewers cannot access submission issues; supervisors review valid requests through the approval workflow. Applicants receive an explanation by email; they do not need an app account.
 
 ## Data flow
 
@@ -33,7 +33,20 @@ Issue emails use the existing durable notification outbox, with separate intake 
 
 ## Local development on this computer
 
-Use `Start Development.cmd` or `Start Docker.cmd`. Both now explicitly use `.env.development` and `compose.development.yaml`, with a separate Postgres volume. They do **not** read `.env.local`. The existing n8n owner account and encryption key on port 5679 are preserved. Port 5678 belongs to the older, separate n8n setup and is not needed here.
+The Windows launchers start the isolated demo on port 3100. To prepare the
+separate n8n development stack described here, use Node 24 and run:
+
+```sh
+npm ci
+node scripts/prepare-development.mjs
+docker compose --env-file .env.development -f compose.yaml -f compose.development.yaml up -d --build --wait
+node --env-file=.env.development scripts/seed-development.mjs
+```
+
+This generates new private development secrets if the file is absent, and uses a
+separate development database volume. Complete n8n's owner-account setup at first
+visit. Retain the same environment file and encryption key for subsequent starts.
+This stack permits external integrations; use controlled test accounts only.
 
 - App: <http://localhost:3000/submissions>
 - n8n: <http://localhost:5679>

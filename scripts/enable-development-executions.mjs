@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 
 // Update only retention flags on the installed development workflows. Reimporting
 // the templates would discard the user's Google connections and sheet selection.
-const container = "leave-excuse-calendar-n8n-1";
+const container = "leave-approval-workspace-n8n-1";
 const [instance] = JSON.parse(
   execFileSync("docker", ["inspect", container], { encoding: "utf8" }),
 );
@@ -14,7 +14,7 @@ if (
   throw new Error("Expected the development n8n binding on port 5679");
 execFileSync("docker", [
   "exec",
-  "leave-excuse-calendar-app-1",
+  "leave-approval-workspace-app-1",
   "node",
   "-e",
   "if(new URL(process.env.SUPABASE_DATABASE_URL).hostname!=='postgres')process.exit(1)",

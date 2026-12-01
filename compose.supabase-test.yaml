@@ -6,7 +6,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: leave-excuse-calendar-app:supabase-test
+    image: leave-approval-workspace-app:supabase-test
     restart: unless-stopped
     env_file:
       - ./.local-development/supabase-test/runtime.env
