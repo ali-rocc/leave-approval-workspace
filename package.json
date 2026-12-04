@@ -58,7 +58,7 @@
     "eslint-config-next": "16.4.6",
     "prettier": "3.9.6",
     "supabase": "2.110.0",
-    "typescript": "6.0.3",
+    "typescript": "7.0.2",
     "vitest": "4.1.12"
   },
   "description": "Staff leave and timed-excuse approvals with a coverage calendar, PostgreSQL and signed n8n intake."
