@@ -35,7 +35,7 @@ logs/
 artifacts/
 evidence/
 backups/
-exports/
+/exports/
 recordings/
 screenshots/
 test-results/

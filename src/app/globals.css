@@ -5080,6 +5080,64 @@ h3 {
   gap: 12px;
   padding-top: 4px;
 }
+.employee-export-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  background: #f5f9fa;
+  color: #36535a;
+  font-size: 12px;
+}
+.employee-export-panel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 16px 18px;
+  border: 1px solid #c8dadd;
+  border-radius: 12px;
+  background: linear-gradient(110deg, #f0f7f8, #fbfdfd);
+}
+.employee-export-panel > div:first-child {
+  min-width: 0;
+}
+.employee-export-panel strong {
+  color: #174d59;
+  font-size: 14px;
+}
+.employee-export-panel p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.employee-export-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.employee-export-panel-actions .secondary-button {
+  min-height: 38px;
+  white-space: nowrap;
+}
+.employee-export-toolbar label,
+.employee-export-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.employee-export-toolbar input,
+.employee-export-select input {
+  width: 16px;
+  height: 16px;
+  accent-color: #174d59;
+}
+.employee-directory-heading .employee-export-control {
+  margin-left: auto;
+}
 .employee-directory-heading > span {
   display: flex;
   align-items: baseline;
@@ -5111,7 +5169,7 @@ h3 {
 .employee-directory-row {
   min-height: 74px;
   display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) auto;
+  grid-template-columns: 22px 34px minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
   padding: 11px 12px;
@@ -5201,6 +5259,17 @@ h3 {
   display: flex;
   align-items: center;
   gap: 6px;
+  flex-wrap: wrap;
+}
+.employee-export-control {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.employee-export-control [role="alert"] {
+  max-width: 240px;
+  color: #b91c1c;
 }
 .employee-directory-actions button.edit-email {
   color: #1d4ed8;
@@ -5934,6 +6003,14 @@ h3 {
   }
   .employee-directory-filters {
     grid-template-columns: minmax(0, 1fr) 140px;
+  }
+  .employee-export-panel {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .employee-export-panel-actions {
+    display: grid;
+    grid-template-columns: 1fr;
   }
   .employee-search-control {
     grid-column: 1 / -1;

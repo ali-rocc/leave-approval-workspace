@@ -257,3 +257,14 @@ Acknowledgement body:
 
 Acknowledgement is idempotent for an already-sent job with the same lease. A stale lease returns
 `409`; invalid data returns `422`; a temporary database failure returns `503`.
+
+## Employee Excel export
+
+Directors and HR managers can download a workbook from `GET /api/v1/employees/:id/export`.
+Use `POST /api/v1/employees/export` with `{ "employeeIds": ["employee-id"] }`
+for a selection or `{ "all": true }` for the full registry. The bulk endpoint also
+checks the request origin.
+
+Exports return a private, non-cacheable `.xlsx` attachment with employee details
+and leave and excuse history linked by employee ID. Employee-entered text is
+stored as text, including values that begin with a formula character.

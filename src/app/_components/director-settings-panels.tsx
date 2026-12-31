@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { EmployeeExportButton } from "./employee-export-button";
+import { EmployeeRegistryExport } from "./employee-registry-export";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import type { AuthUser, UserRole } from "@/lib/domain/auth";
@@ -750,9 +752,11 @@ function formatBirthday(value: string): string {
 function EmployeesSettingsPanel({
   departments,
   onDirectoryChanged,
+  canExport,
 }: {
   departments: DepartmentOption[];
   onDirectoryChanged: () => Promise<void>;
+  canExport: boolean;
 }) {
   const defaultDepartmentCode =
     departments.find((department) => department.code === "doctors")?.code ??
@@ -775,6 +779,9 @@ function EmployeesSettingsPanel({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [selectedEmployeeIds, setSelectedEmployeeIds] = useState<Set<string>>(
+    () => new Set(),
+  );
   const [departmentFilter, setDepartmentFilter] = useState("all");
   const [statusFilter, setStatusFilter] =
     useState<EmployeeStatusFilter>("active");
@@ -1286,6 +1293,28 @@ function EmployeesSettingsPanel({
         </button>
       </div>
 
+      {canExport ? (
+        <section
+          className="employee-export-panel"
+          aria-label="Export employees"
+        >
+          <div>
+            <strong>Export employees</strong>
+            <p>
+              Download a formatted Excel workbook for selected employees or the
+              entire registry, with their leave and excuse request history.
+            </p>
+          </div>
+          <div className="employee-export-panel-actions">
+            <EmployeeRegistryExport employeeIds={[...selectedEmployeeIds]} />
+            <EmployeeRegistryExport
+              employeeIds={employees.map((employee) => employee.id)}
+              all
+            />
+          </div>
+        </section>
+      ) : null}
+
       <div className="employee-directory-filters">
         <label className="employee-search-control">
           <span className="sr-only">Search employees</span>
@@ -1328,6 +1357,30 @@ function EmployeesSettingsPanel({
       </div>
 
       <div className="employee-directory-list">
+        {canExport && filteredEmployees.length > 0 ? (
+          <div className="employee-export-toolbar">
+            <label>
+              <input
+                type="checkbox"
+                checked={filteredEmployees.every((employee) =>
+                  selectedEmployeeIds.has(employee.id),
+                )}
+                onChange={(event) =>
+                  setSelectedEmployeeIds((current) => {
+                    const next = new Set(current);
+                    for (const employee of filteredEmployees) {
+                      if (event.target.checked) next.add(employee.id);
+                      else next.delete(employee.id);
+                    }
+                    return next;
+                  })
+                }
+              />{" "}
+              Select all {filteredEmployees.length} shown
+            </label>
+            <EmployeeRegistryExport employeeIds={[...selectedEmployeeIds]} />
+          </div>
+        ) : null}
         {filteredEmployees.length === 0 ? (
           <div className="employee-directory-empty">
             <strong>No employees match these filters</strong>
@@ -1348,6 +1401,25 @@ function EmployeesSettingsPanel({
                 className={`employee-directory-row${employee.isActive ? "" : " inactive"}`}
                 key={employee.id}
               >
+                {canExport ? (
+                  <label className="employee-export-select">
+                    <span className="sr-only">
+                      Select {employee.displayName} for export
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={selectedEmployeeIds.has(employee.id)}
+                      onChange={(event) =>
+                        setSelectedEmployeeIds((current) => {
+                          const next = new Set(current);
+                          if (event.target.checked) next.add(employee.id);
+                          else next.delete(employee.id);
+                          return next;
+                        })
+                      }
+                    />
+                  </label>
+                ) : null}
                 <span className="user-account-avatar" aria-hidden="true">
                   {userInitials(employee.displayName) || "E"}
                 </span>
@@ -1380,6 +1452,12 @@ function EmployeesSettingsPanel({
                   ) : null}
                 </span>
                 <div className="employee-directory-actions">
+                  {canExport ? (
+                    <EmployeeExportButton
+                      employeeId={employee.id}
+                      employeeName={employee.displayName}
+                    />
+                  ) : null}
                   <button
                     className="edit-email"
                     disabled={busy}
@@ -2870,6 +2948,9 @@ export function DirectorSettingsPanels({
         <EmployeesSettingsPanel
           departments={departments}
           onDirectoryChanged={onDirectoryChanged}
+          canExport={
+            currentUser.role === "director" || currentUser.role === "hr_manager"
+          }
         />
       );
     case "workflow":

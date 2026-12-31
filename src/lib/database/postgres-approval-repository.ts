@@ -25,6 +25,7 @@ import {
 } from "@/lib/database/request-review-repository";
 import { isRequestQueueToolsEnabled } from "@/lib/config/request-queue-tools";
 import type { RequestReviewHold } from "@/lib/domain/request-review";
+import type { EmployeeRequestExport } from "@/lib/domain/employee-request-export";
 import type { ApprovalMode } from "@/lib/domain/leave-request";
 import type {
   PostgresClient,
@@ -174,6 +175,7 @@ function asTime(value: string | null): string | null {
 async function selectRequestRows(
   sql: Sql,
   requestId: string | null = null,
+  employeeId: string | null = null,
 ): Promise<RequestRow[]> {
   const rowsRead = sql<RequestRow[]>`
     select
@@ -292,6 +294,7 @@ async function selectRequestRows(
     left join public.employees roster on roster.id = lr.employee_id
     left join public.users assigned on assigned.id = lr.assigned_manager_user_id
     where (${requestId}::text is null or lr.id = ${requestId})
+      and (${employeeId}::text is null or lr.employee_id = ${employeeId})
   `;
   const [rows, holds] = await readBatch([
     () => rowsRead,
@@ -423,6 +426,41 @@ function mapSummary(row: RequestRow, actor: ApprovalActor): RequestSummary {
     version: row.version,
     workflowStage: row.workflow_stage,
   };
+}
+
+/** Complete employee history, independent of queue filters and page limits. */
+export async function getEmployeeRequestExportPostgres(
+  sql: PostgresClient,
+  actor: ApprovalActor,
+  employeeId: string,
+): Promise<EmployeeRequestExport | null> {
+  if (actor.role !== "director" && actor.role !== "hr_manager") {
+    throw new Error("Employee exports require Director or HR Manager access.");
+  }
+  return sql.begin("isolation level repeatable read read only", async (tx) => {
+    const [employee] = await tx<EmployeeRequestExport["employee"][]>`
+      select e.id, e.display_name as "displayName", e.email,
+        d.name as "departmentName", e.is_active as "isActive"
+      from public.employees e
+      join public.departments d on d.code = e.department_code
+      where e.id = ${employeeId}
+    `;
+    if (!employee) return null;
+    const rows = await selectRequestRows(tx, null, employeeId);
+    const requests = rows
+      .map((row) => ({
+        ...mapSummary(row, actor),
+        externalRequestId: row.external_request_id,
+        employeeEmail: row.employee_email,
+        reason: row.reason,
+        notes: row.notes,
+      }))
+      .sort(
+        (a, b) =>
+          b.startDate.localeCompare(a.startDate) || a.id.localeCompare(b.id),
+      );
+    return { employee, requests };
+  });
 }
 
 async function loadAudit(

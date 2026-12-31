@@ -12,6 +12,7 @@ The original use case was a clinic team. The application still includes clinic-o
 - Annual leave balances and monthly excuse allowances.
 - Signed n8n intake, repeated-submission detection, and a queue for submission corrections.
 - Employee records, department memberships, supervisor assignments, and leave categories.
+- Excel exports for individual employees, selected employees, or the full registry, available to HR managers and directors.
 - An email outbox for receipts, approval links, decisions, account confirmations, and optional birthday greetings.
 
 ## Workflow and integrations
